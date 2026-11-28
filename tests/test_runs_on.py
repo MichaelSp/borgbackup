@@ -1,5 +1,6 @@
 """Run the real init script with a fake Kubernetes API. Requires yq on PATH."""
 import json
+import fnmatch
 import os
 from pathlib import Path
 import shutil
@@ -59,7 +60,22 @@ fi
             self.env['K8S_NODE_NAME'] = node
             config = self.run_init(source)['files']
             self.assertIn(f'hostname: "{node}"', config)
-            self.assertNotIn('match_archives:', config)
+            self.assertIn('match_archives: "sh:{hostname}-files-[0-9]*"', config)
+
+    def test_retention_patterns_do_not_match_sibling_sources(self):
+        pairs = [('gitea', 'gitea-db'), ('nextcloud', 'nextcloud-config'),
+                 ('open-webui', 'open-webui-pipelines'), ('paperless', 'paperless-ai'),
+                 ('paperless', 'paperless-db'), ('matrix', 'matrix-db')]
+        sources = {name: {'type': 'fs', 'source_directories': ['/data']}
+                   for pair in pairs for name in pair}
+        configs = self.run_init(sources)
+        for parent, child in pairs:
+            with self.subTest(parent=parent, child=child):
+                pattern_line = next(line for line in configs[parent].splitlines()
+                                    if line.startswith('match_archives:'))
+                pattern = pattern_line.split('"')[1].removeprefix('sh:').replace('{hostname}', 'server')
+                self.assertTrue(fnmatch.fnmatchcase(f'server-{parent}-1795827829', pattern))
+                self.assertFalse(fnmatch.fnmatchcase(f'server-{child}-1795827829', pattern))
 
     def test_catalog_retains_other_node_and_all_archive_hosts(self):
         self.env['BORGMATIC_INIT_ALL_NODES'] = 'true'

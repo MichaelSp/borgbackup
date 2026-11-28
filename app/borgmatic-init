@@ -94,6 +94,10 @@ EOF
   if [ "$RUNS_ON" = all ] && [ "${BORGMATIC_INIT_ALL_NODES:-false}" = true ]; then
     # Catalog consumers need all node-specific archives for this source.
     printf 'match_archives: "sh:*-%s-[0-9]*"\n\n' "$id" >> "${DST}/${id}.yaml"
+  else
+    # The default format-derived glob ends in -* and also matches sibling
+    # sources (gitea-* includes gitea-db-*). Only match our timestamp suffix.
+    printf 'match_archives: "sh:{hostname}-%s-[0-9]*"\n\n' "$id" >> "${DST}/${id}.yaml"
   fi
 
   case "$TYPE" in
