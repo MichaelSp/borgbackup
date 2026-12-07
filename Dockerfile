@@ -1,4 +1,4 @@
-FROM alpine:3.24
+FROM alpine:3.25
 
 RUN apk add --no-cache borgbackup openssh yq kubectl
 RUN mkdir -p /etc/ssh/keys /app
